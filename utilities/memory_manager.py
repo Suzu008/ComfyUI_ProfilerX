@@ -17,15 +17,19 @@ class MemoryManager:
         """Detect the available device type"""
         if torch.cuda.is_available():
             return 'cuda'
+        elif hasattr(torch, 'xpu') and torch.xpu.is_available():
+            return 'xpu'
         elif torch.backends.mps.is_available():
             return 'mps'
         else:
             return 'cpu'
-    
+
     def _get_device_name(self):
         """Get device name across platforms"""
         if self.device_type == 'cuda':
             return torch.cuda.get_device_name()
+        elif self.device_type == 'xpu':
+            return torch.xpu.get_device_name()
         elif self.device_type == 'mps':
             return f"Apple Silicon GPU (MPS) - {platform.machine()}"
         else:
@@ -35,6 +39,8 @@ class MemoryManager:
         """Get currently allocated memory"""
         if self.device_type == 'cuda':
             return torch.cuda.memory_allocated()
+        elif self.device_type == 'xpu':
+            return torch.xpu.memory_allocated()
         elif self.device_type == 'mps':
             # MPS memory functions available in newer PyTorch versions
             if hasattr(torch.mps, 'current_allocated_memory'):
@@ -49,6 +55,8 @@ class MemoryManager:
         """Get peak allocated memory"""
         if self.device_type == 'cuda':
             return torch.cuda.max_memory_allocated()
+        elif self.device_type == 'xpu':
+            return torch.xpu.max_memory_allocated()
         elif self.device_type == 'mps':
             # MPS doesn't have max_memory_allocated, so we track it manually
             if hasattr(self, '_mps_peak_memory'):
@@ -62,6 +70,8 @@ class MemoryManager:
         """Reset peak memory statistics"""
         if self.device_type == 'cuda':
             torch.cuda.reset_peak_memory_stats()
+        elif self.device_type == 'xpu':
+            torch.xpu.reset_peak_memory_stats()
         elif self.device_type == 'mps':
             # MPS doesn't have reset_peak_memory_stats
             # We simulate it by storing current memory as baseline
@@ -72,6 +82,8 @@ class MemoryManager:
         """Empty memory cache"""
         if self.device_type == 'cuda':
             torch.cuda.empty_cache()
+        elif self.device_type == 'xpu':
+            torch.xpu.empty_cache()
         elif self.device_type == 'mps':
             if hasattr(torch.mps, 'empty_cache'):
                 torch.mps.empty_cache()
@@ -79,7 +91,7 @@ class MemoryManager:
     
     def memory_info(self):
         """Get memory information"""
-        if self.device_type == 'cuda':
+        if self.device_type in ['cuda', 'xpu']:
             return {
                 'allocated': self.memory_allocated(),
                 'max_allocated': self.max_memory_allocated(),
@@ -99,6 +111,30 @@ class MemoryManager:
                 'max_allocated': 0,
                 'device_name': self.device_name,
                 'device_type': self.device_type
+            }
+
+    def vram_info(self):
+        """Get VRAM information"""
+        if self.device_type == 'cuda':
+            total, free = torch.cuda.mem_get_info()
+            return {
+                'total': total,
+                'free': free,
+                'used': total - free
+            }
+        elif self.device_type == 'xpu':
+            # Placeholder for XPU VRAM info if available
+            total, free = torch.xpu.mem_get_info()
+            return {
+                'total': total,
+                'free': free,
+                'used': total - free
+            }
+        else:
+            return {
+                'total': 0,
+                'free': 0,
+                'used': 0
             }
 
 # Global instance
